@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Générateur de menus</title>
+<meta name="claude:search" content="Générateur de menus de sèche à petit budget. On choisit son régime, ses envies, ce qu'on n'aime pas et le temps de cuisine, et l'outil sort des semaines de repas avec recettes, prix par portion et liste de courses, puis toutes les recettes de la semaine et des séances de sport à la maison ou en salle selon le niveau. Style ticket de caisse noir et blanc avec un accent rouge tomate. Planificateur de repas, meal planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: pote coach, direct, simple
+   IDEA: un carnet de menus + ticket de caisse de la semaine
+   PICTURE: la semaine générée elle-même, jour par jour, et le ticket de courses
+   COLOUR and TYPE: blanc, encre noire, rouge tomate ; Archivo + Plex Mono pour les prix
+   LAYOUT: réglages à gauche, semaine à droite ; empilé sur téléphone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f0);--soft:light-dark(#5c5c5c,#a8a8a4);--line:light-dark(#e3e3e0,#2c2c2a);--paper:light-dark(#fbfbf8,#1d1d1c);--alt:light-dark(#f3f3f0,#181817);--red:#e8412c;--redink:light-dark(#c9301d,#ff7a63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;text-wrap:balance;margin:0}
+.mono{font-family:"IBM Plex Mono",monospace}
+button,select,input{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line);padding:14px max(4vw,16px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.top .logo{font-weight:800;font-size:19px;margin-right:auto}.top .logo span{color:var(--redink)}
+.top .hi{font-size:14px;color:var(--soft)}
+</style>
+<header class="top"><div class="logo">Sèche <span>à petit prix</span></div><div class="hi">Ton espace membre · générateur de menus</div></header>
+
+<style>
+.app{display:grid;grid-template-columns:330px minmax(0,1fr);gap:clamp(20px,3vw,40px);padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1400px;margin:0 auto;align-items:start}
+.panel{background:var(--alt);border-radius:16px;padding:22px;position:sticky;top:16px}
+.panel h1{font-size:28px;margin-bottom:6px}
+.panel>p{color:var(--soft);margin:0 0 18px;font-size:15px}
+.grp{margin-bottom:18px}
+.grp>.lb{font-weight:800;font-size:15px;margin-bottom:8px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-size:15px;font-weight:600;cursor:pointer;user-select:none}
+.chip input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.no input:checked+span{background:var(--red);border-color:var(--red);color:#fff;text-decoration:line-through}
+.chip input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+.sel{width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.go{width:100%;min-height:54px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:800;font-size:17px;cursor:pointer;margin-top:4px}
+.go:hover{filter:brightness(1.05)}
+.sw{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;cursor:pointer;min-height:44px}
+.sw input{width:20px;height:20px;accent-color:var(--red)}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.panel{position:static}}
+</style>
+<main class="app">
+<form class="panel" id="f">
+  <h1>Ta semaine de repas</h1>
+  <p>Dis-moi tes envies, je te prépare tes menus et ta liste de courses.</p>
+
+  <div class="grp"><span class="lb">Ce que tu manges</span>
+    <select class="sel" id="diet">
+      <option value="tout">Je mange de tout</option>
+      <option value="pesco">Pas de viande (poisson ok)</option>
+      <option value="vege">Végétarien</option>
+    </select>
+  </div>
+
+  <div class="grp"><span class="lb">Tes envies</span><div class="chips" id="envies"></div></div>
+  <div class="grp"><span class="lb">Ce que tu aimes</span><div class="chips" id="likes"></div></div>
+  <div class="grp"><span class="lb">Ce que tu ne veux pas</span><div class="chips" id="nope"></div></div>
+
+  <div class="grp row2">
+    <label><span class="lb">Temps max</span>
+      <select class="sel" id="time"><option value="15">15 min</option><option value="25">25 min</option><option value="45" selected>45 min</option></select></label>
+    <label><span class="lb">Semaines</span>
+      <select class="sel" id="weeks"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+  </div>
+  <div class="grp"><span class="lb">Ton sport</span>
+    <select class="sel" id="lieu" style="margin-bottom:10px"><option value="maison">À la maison, sans matériel</option><option value="salle">En salle de sport</option><option value="aucun">Pas de sport pour l'instant</option></select>
+    <div class="row2">
+      <select class="sel" id="lvl" aria-label="Niveau"><option value="0">Débutant</option><option value="1">Intermédiaire</option><option value="2">Confirmé</option></select>
+      <select class="sel" id="freq" aria-label="Séances par semaine"><option value="2">2 séances</option><option value="3" selected>3 séances</option><option value="4">4 séances</option></select>
+    </div>
+  </div>
+  <div class="grp">
+    <label class="sw"><input type="checkbox" id="cheap"> Budget serré (plats les moins chers)</label>
+    <label class="sw"><input type="checkbox" id="batch" checked> Restes du soir pour le midi</label>
+  </div>
+  <button class="go" type="submit">Générer mes menus</button>
+</form>
+
+<style>
+.out{min-height:400px}
+.welcome{border:2px solid var(--ink);border-radius:14px;padding:14px 16px;margin-bottom:20px;font-size:15px}
+.ohead{display:flex;flex-wrap:wrap;align-items:end;gap:12px 20px;margin-bottom:16px}
+.ohead h2{font-size:clamp(28px,3.4vw,40px);margin-right:auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sum{display:flex;flex-wrap:wrap;gap:8px 24px;margin-bottom:18px;color:var(--soft);font-size:15px}
+.sum b{color:var(--ink);font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.day{border:1px solid var(--line);border-radius:14px;background:var(--paper);overflow:hidden}
+.day h3{font-size:17px;padding:12px 14px;border-bottom:2px dashed var(--line);display:flex;justify-content:space-between}
+.day h3 span{font:600 14px "IBM Plex Mono",monospace;color:var(--soft);white-space:nowrap}
+.ml{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
+.ml:last-child{border-bottom:0}
+.ml button.open{all:unset;cursor:pointer;padding:10px 14px;display:block}
+.ml button.open:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+.ml .k{font-size:12px;color:var(--soft);display:block}
+.ml .n{font-weight:600;font-size:15px;line-height:1.3;display:block}
+.ml .n small{color:var(--redink);font-weight:600}
+.ml .swap{width:44px;height:44px;border:0;background:none;cursor:pointer;color:var(--soft);font-size:19px;border-radius:10px}
+.ml .swap:hover{color:var(--redink);background:var(--alt)}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:48px 24px;text-align:center;color:var(--soft)}
+.empty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+</style>
+<section class="out" aria-live="polite">
+  <div class="welcome"><b>Bienvenue dans ton espace !</b> Ajoute cette page à tes favoris. Ton guide PDF est dans ton mail (cherche « Sèche à petit prix », pense aux spams). Une question : TON_EMAIL</div>
+  <div id="res"><div class="empty"><h2>Tes menus vont s'afficher ici</h2><p>Choisis tes envies à gauche (ou au-dessus sur téléphone) et appuie sur « Générer mes menus ».</p></div></div>
+
+<style>
+.shop{margin-top:28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.rc{background:var(--paper);font:15px/1.5 "IBM Plex Mono",monospace;padding:24px 22px 30px;box-shadow:0 14px 34px -18px rgba(0,0,0,.35),0 2px 0 var(--line);
+  -webkit-mask:radial-gradient(circle 7px at 50% 100%,transparent 6.5px,#000 7px) 0 100%/16px 14px repeat-x,linear-gradient(#000,#000) 0 0/100% calc(100% - 13px) no-repeat;
+  mask:radial-gradient(circle 7px at 50% 100%,transparent 6.5px,#000 7px) 0 100%/16px 14px repeat-x,linear-gradient(#000,#000) 0 0/100% calc(100% - 13px) no-repeat}
+.rc .hd{text-align:center;font-weight:600;margin-bottom:12px}
+.rc .r{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.rc .r b{font-weight:400;white-space:nowrap}
+.rc hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
+.rc .pl{color:var(--soft);font-size:13px}
+.tips h3{font-size:22px;margin-bottom:10px}
+.tips p{color:var(--soft);margin:0 0 12px}
+.btn2{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--bg);font-weight:700;cursor:pointer;margin:0 8px 8px 0}
+.note{font-size:13px;color:var(--soft);margin-top:6px}
+.recs{margin-top:36px}
+.recs>h2{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+.recs>p{color:var(--soft);margin:0 0 18px}
+.rgrp{margin-bottom:26px}
+.rgrp>h3{font-size:18px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:12px}
+.rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.rec{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--paper)}
+.rec h4{font-size:18px;margin:0 0 4px;line-height:1.2}
+.rec .mt{font-size:13px;color:var(--soft);margin-bottom:10px}
+.rec .mt b{font-family:"IBM Plex Mono",monospace;color:var(--ink);font-weight:600}
+.rec .used{font-size:13px;color:var(--redink);font-weight:600;margin-bottom:10px}
+.rec h5{font-size:14px;margin:10px 0 4px}
+.rec ul,.rec ol{margin:0;padding-left:20px;font-size:15px;display:grid;gap:2px}
+.sp{display:flex;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--alt);font-size:13px;font-weight:600}
+.sp.on{background:var(--ink);color:var(--bg)}
+.sport{margin-top:32px}
+.sport>h2{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+.sport>p{color:var(--soft);margin:0 0 18px;max-width:70ch}
+.sess{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.ses{border:1px solid var(--line);border-radius:14px;background:var(--paper);overflow:hidden}
+.ses .sh{background:var(--ink);color:var(--bg);padding:12px 16px}
+.ses .sh b{display:block;font-size:18px}.ses .sh span{font-size:13px;opacity:.8}
+.ses .wu{padding:10px 16px;font-size:14px;color:var(--soft);border-bottom:2px dashed var(--line)}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.ex button{all:unset;cursor:pointer;padding:10px 16px;font-weight:600;font-size:15px}
+.ex button:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+.ex button::after{content:" ⓘ";color:var(--soft);font-weight:400}
+.ex .rp{font:600 14px "IBM Plex Mono",monospace;padding-right:16px;white-space:nowrap}
+.ses .ft{padding:10px 16px;font-size:13px;color:var(--soft)}
+.rest{margin-top:12px;font-size:15px;color:var(--soft)}
+@media print{.panel,.top,.swap,.tips,.tabs,.recs>p{display:none!important}.app{display:block;padding:0}.rec,.day{break-inside:avoid}}
+@media(max-width:700px){.shop{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <div id="shopwrap"></div>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;max-width:520px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dg{padding:24px}
+.dg h2{font-size:26px;margin:4px 0 10px}
+.dg .meta{display:flex;gap:16px;color:var(--soft);font-size:14px;margin-bottom:16px;flex-wrap:wrap}
+.dg .meta b{color:var(--ink);font-family:"IBM Plex Mono",monospace}
+.dg h3{font-size:16px;margin:16px 0 8px}
+.dg ul,.dg ol{margin:0;padding-left:20px;display:grid;gap:4px}
+.dg .x{float:right;width:44px;height:44px;border:0;background:var(--alt);border-radius:999px;font-size:20px;cursor:pointer}
+</style>
+<dialog id="dlg"><div class="dg" id="dgc"></div></dialog>
+
+<script>
+{
+// ---------- RECETTES ----------
+// t: m=matin, p=plat, e=encas | p: protéine | c: cuisines | x: ce qu'on peut exclure | min: temps | pr: prix par portion (€, indicatif)
+const R=[
+{id:'m1',t:'m',n:"Porridge banane",min:5,pr:.55,p:'vege',c:['sucre'],x:['lait'],i:[["flocons d'avoine",50,'g'],["lait",200,'ml'],["banane",.5,'']],s:["Fais chauffer l'avoine avec le lait 3 min en remuant.","Ajoute la banane coupée en rondelles."]},
+{id:'m2',t:'m',n:"Œufs brouillés et tartines",min:8,pr:.75,p:'oeuf',c:['sale'],x:[],i:[["œufs",2,''],["pain complet",2,'tranches']],s:["Bats les œufs avec sel et poivre.","Cuis-les à feu doux en remuant.","Sers avec le pain grillé."]},
+{id:'m3',t:'m',n:"Fromage blanc, avoine et fruits rouges",min:3,pr:.9,p:'vege',c:['sucre'],x:['lait'],i:[["fromage blanc 0 %",150,'g'],["flocons d'avoine",30,'g'],["fruits rouges surgelés",80,'g']],s:["Mélange tout dans un bol.","Sors les fruits la veille pour qu'ils décongèlent."]},
+{id:'m4',t:'m',n:"Overnight oats pomme cannelle",min:5,pr:.7,p:'vege',c:['sucre'],x:['lait'],i:[["flocons d'avoine",50,'g'],["lait",150,'ml'],["yaourt nature",1,''],["pomme",.5,''],["cannelle",0,'']],s:["Le soir, mélange avoine, lait, yaourt et cannelle dans un pot.","Laisse au frigo toute la nuit.","Le matin, ajoute la pomme râpée."]},
+{id:'m5',t:'m',n:"Pancakes avoine banane",min:12,pr:.6,p:'oeuf',c:['sucre'],x:[],i:[["flocons d'avoine",40,'g'],["œufs",1,''],["banane",1,'']],s:["Écrase la banane, ajoute l'œuf et l'avoine.","Cuis des petites galettes 2 min de chaque côté dans une poêle antiadhésive."]},
+{id:'m6',t:'m',n:"Tartines beurre de cacahuète et banane",min:3,pr:.6,p:'vege',c:['sucre'],x:['cacahuete'],i:[["pain complet",2,'tranches'],["beurre de cacahuète",15,'g'],["banane",.5,'']],s:["Étale une fine couche de beurre de cacahuète.","Ajoute la banane en rondelles."]},
+{id:'m7',t:'m',n:"Omelette au fromage",min:8,pr:.7,p:'oeuf',c:['sale'],x:['fromage'],i:[["œufs",2,''],["emmental râpé",20,'g']],s:["Bats les œufs, verse dans la poêle chaude.","Ajoute le fromage, plie l'omelette et sers."]},
+{id:'m8',t:'m',n:"Skyr, avoine et miel",min:2,pr:1,p:'vege',c:['sucre'],x:['lait'],i:[["skyr",150,'g'],["flocons d'avoine",30,'g'],["miel",0,'']],s:["Mélange le skyr et l'avoine.","Ajoute une petite cuillère de miel."]},
+{id:'m9',t:'m',n:"Smoothie banane avoine",min:4,pr:.65,p:'vege',c:['sucre'],x:['lait'],i:[["banane",1,''],["lait",250,'ml'],["flocons d'avoine",30,'g']],s:["Mixe tout 30 secondes.","Ajoute des glaçons si tu veux."]},
+{id:'m10',t:'m',n:"Pain perdu léger",min:10,pr:.5,p:'oeuf',c:['sucre'],x:['lait'],i:[["pain complet",2,'tranches'],["œufs",1,''],["lait",50,'ml'],["cannelle",0,'']],s:["Bats l'œuf avec le lait et la cannelle.","Trempe le pain et dore-le 2 min de chaque côté."]},
+
+{id:'p1',t:'p',n:"Riz, poulet et légumes",min:20,pr:1.6,p:'poulet',c:['classique'],x:[],i:[["riz",70,'g'],["filet de poulet",130,'g'],["légumes surgelés",150,'g']],s:["Cuis le riz.","Fais dorer le poulet coupé en dés 8 min.","Ajoute les légumes et laisse cuire 5 min."]},
+{id:'p2',t:'p',n:"Poulet curry coco",min:25,pr:1.8,p:'poulet',c:['asiatique','epice'],x:['coco','epice'],i:[["filet de poulet",130,'g'],["lait de coco",50,'ml'],["oignon",.5,''],["riz",70,'g'],["curry",0,'']],s:["Cuis le riz.","Fais revenir l'oignon puis le poulet avec le curry.","Ajoute le lait de coco et laisse mijoter 10 min."]},
+{id:'p3',t:'p',n:"Wok de nouilles au poulet",min:15,pr:1.9,p:'poulet',c:['asiatique'],x:[],i:[["nouilles",70,'g'],["filet de poulet",120,'g'],["poêlée asiatique surgelée",150,'g'],["sauce soja",0,'']],s:["Cuis les nouilles 3 min.","Saisis le poulet puis les légumes à feu vif.","Ajoute les nouilles et la sauce soja."]},
+{id:'p4',t:'p',n:"Fajitas poulet poivrons",min:20,pr:1.9,p:'poulet',c:['mexicain','epice'],x:[],i:[["tortillas",2,''],["filet de poulet",120,'g'],["poivron",.5,''],["oignon",.5,''],["épices mexicaines",0,'']],s:["Coupe poulet, poivron et oignon en lanières.","Fais-les sauter avec les épices 10 min.","Garnis les tortillas chaudes."]},
+{id:'p5',t:'p',n:"Chili con carne",min:30,pr:1.9,p:'boeuf',c:['mexicain','epice','comfort'],x:['haricots','epice'],i:[["steak haché 5 %",100,'g'],["haricots rouges",100,'g'],["tomates concassées",150,'g'],["riz",60,'g'],["épices mexicaines",0,'']],s:["Fais dorer la viande.","Ajoute tomates, haricots et épices, laisse mijoter 15 min.","Sers avec le riz."]},
+{id:'p6',t:'p',n:"Pâtes bolognaise maison",min:20,pr:1.7,p:'boeuf',c:['italien','comfort'],x:[],i:[["pâtes complètes",80,'g'],["steak haché 5 %",100,'g'],["tomates concassées",150,'g'],["oignon",.5,'']],s:["Cuis les pâtes.","Fais revenir l'oignon et la viande.","Ajoute les tomates et laisse mijoter 10 min."]},
+{id:'p7',t:'p',n:"Steak, patate douce et haricots verts",min:30,pr:2.2,p:'boeuf',c:['classique'],x:[],i:[["steak haché 5 %",125,'g'],["patate douce",200,'g'],["haricots verts surgelés",150,'g']],s:["Coupe la patate douce en frites, 25 min au four à 200 °C.","Cuis les haricots verts 8 min.","Poêle le steak 3 min de chaque côté."]},
+{id:'p8',t:'p',n:"Pâtes thon tomate",min:15,pr:1.3,p:'poisson',c:['italien'],x:['thon'],i:[["pâtes complètes",80,'g'],["thon au naturel",80,'g'],["tomates concassées",150,'g']],s:["Cuis les pâtes.","Chauffe les tomates, ajoute le thon émietté.","Mélange avec les pâtes."]},
+{id:'p9',t:'p',n:"Colin, riz et brocoli",min:20,pr:2,p:'poisson',c:['classique'],x:['brocoli'],i:[["colin surgelé",150,'g'],["riz",70,'g'],["brocoli surgelé",150,'g'],["citron",.25,'']],s:["Cuis le riz et le brocoli.","Cuis le colin 10 min à la poêle avec un fond d'eau.","Arrose de citron."]},
+{id:'p10',t:'p',n:"Salade de riz thon maïs",min:15,pr:1.5,p:'poisson',c:['classique'],x:['thon'],i:[["riz",70,'g'],["thon au naturel",80,'g'],["maïs",60,'g'],["tomate",1,'']],s:["Cuis le riz et laisse-le refroidir.","Mélange avec thon, maïs et tomate en dés.","Assaisonne avec un filet de vinaigrette."]},
+{id:'p11',t:'p',n:"Tortilla de pommes de terre",min:25,pr:1.1,p:'oeuf',c:['classique','comfort'],x:[],i:[["œufs",3,''],["pommes de terre",200,'g'],["oignon",.5,'']],s:["Cuis les pommes de terre en fines tranches avec l'oignon 12 min.","Verse les œufs battus et cuis à feu doux 8 min.","Retourne avec une assiette et cuis 2 min."]},
+{id:'p12',t:'p',n:"Dahl de lentilles corail",min:25,pr:1,p:'vege',c:['epice','asiatique'],x:['lentilles','coco','epice'],i:[["lentilles corail",80,'g'],["lait de coco",50,'ml'],["tomates concassées",100,'g'],["riz",50,'g'],["curry",0,'']],s:["Rince les lentilles.","Cuis-les 15 min avec tomates, curry et un verre d'eau.","Ajoute le lait de coco et sers avec le riz."]},
+{id:'p13',t:'p',n:"Chili sin carne",min:25,pr:1.1,p:'vege',c:['mexicain','epice','comfort'],x:['haricots','epice'],i:[["haricots rouges",150,'g'],["maïs",60,'g'],["tomates concassées",150,'g'],["riz",60,'g'],["épices mexicaines",0,'']],s:["Mets haricots, maïs, tomates et épices dans une casserole.","Laisse mijoter 15 min.","Sers avec le riz."]},
+{id:'p14',t:'p',n:"Pâtes pois chiches épinards",min:15,pr:1.2,p:'vege',c:['italien'],x:['poischiches'],i:[["pâtes complètes",80,'g'],["pois chiches",100,'g'],["épinards surgelés",100,'g'],["ail",0,'']],s:["Cuis les pâtes.","Fais revenir l'ail, les épinards et les pois chiches 5 min.","Mélange avec les pâtes."]},
+{id:'p15',t:'p',n:"Shakshuka",min:20,pr:1.3,p:'oeuf',c:['oriental','epice'],x:['epice'],i:[["œufs",3,''],["tomates concassées",200,'g'],["poivron",.5,''],["pain complet",1,'tranches'],["cumin",0,'']],s:["Fais revenir le poivron, ajoute tomates et cumin, 8 min.","Casse les œufs dans la sauce, couvre 6 min.","Sers avec le pain."]},
+{id:'p16',t:'p',n:"Couscous poulet légumes",min:30,pr:2,p:'poulet',c:['oriental','comfort'],x:['courgette','poischiches'],i:[["semoule",70,'g'],["filet de poulet",120,'g'],["courgette",.5,''],["carotte",1,''],["pois chiches",60,'g'],["ras el hanout",0,'']],s:["Fais dorer le poulet avec les épices.","Ajoute légumes, pois chiches et un verre d'eau, 15 min.","Prépare la semoule à l'eau bouillante."]},
+{id:'p17',t:'p',n:"Burger maison",min:15,pr:2,p:'boeuf',c:['classique','comfort'],x:['fromage'],i:[["pain burger",1,''],["steak haché 5 %",125,'g'],["tomate",.5,''],["salade",0,''],["emmental",1,'tranches']],s:["Cuis le steak.","Toaste le pain.","Monte le burger avec tomate, salade et fromage."]},
+{id:'p18',t:'p',n:"Pizza tortilla légumes",min:15,pr:1.4,p:'vege',c:['italien','comfort'],x:['fromage','champignons'],i:[["tortillas",1,''],["sauce tomate",50,'g'],["mozzarella light",60,'g'],["champignons",50,'g']],s:["Étale la sauce sur la tortilla.","Ajoute champignons et mozzarella.","10 min au four à 200 °C."]},
+{id:'p19',t:'p',n:"Gratin courgettes poulet",min:35,pr:1.9,p:'poulet',c:['classique','comfort'],x:['courgette','fromage'],i:[["courgette",1.5,''],["filet de poulet",120,'g'],["emmental râpé",20,'g']],s:["Coupe courgettes et poulet en morceaux.","Mets dans un plat, couvre de fromage.","25 min au four à 200 °C."]},
+{id:'p20',t:'p',n:"Riz cantonais aux œufs",min:15,pr:.9,p:'oeuf',c:['asiatique'],x:[],i:[["riz",70,'g'],["œufs",2,''],["petits pois surgelés",80,'g'],["sauce soja",0,'']],s:["Utilise du riz déjà cuit (les restes c'est parfait).","Fais sauter les petits pois, ajoute les œufs battus.","Ajoute le riz et la sauce soja, 3 min."]},
+{id:'p21',t:'p',n:"Salade de lentilles et œufs durs",min:25,pr:1,p:'oeuf',c:['classique'],x:['lentilles'],i:[["lentilles vertes",80,'g'],["œufs",2,''],["tomate",1,'']],s:["Cuis les lentilles 20 min.","Cuis les œufs 9 min.","Mélange avec la tomate et un peu de vinaigrette."]},
+{id:'p22',t:'p',n:"Patate douce et pois chiches épicés",min:40,pr:1.3,p:'vege',c:['oriental','epice'],x:['poischiches','epice'],i:[["patate douce",250,'g'],["pois chiches",120,'g'],["fromage blanc 0 %",50,'g'],["cumin",0,'']],s:["Coupe la patate douce en cubes.","Mets-la au four 30 min avec les pois chiches et le cumin.","Sers avec le fromage blanc en sauce."]},
+{id:'p23',t:'p',n:"Soupe de légumes et tartine à l'œuf",min:20,pr:1.1,p:'oeuf',c:['classique','comfort'],x:[],i:[["légumes surgelés pour soupe",300,'g'],["pain complet",2,'tranches'],["œufs",1,'']],s:["Cuis les légumes 15 min dans de l'eau et mixe.","Fais un œuf au plat ou dur.","Pose-le sur le pain grillé."]},
+
+{id:'e1',t:'e',n:"Pomme et amandes",min:1,pr:.5,p:'vege',c:[],x:['fruitsacoque'],i:[["pomme",1,''],["amandes",15,'g']],s:["Une pomme et une petite poignée d'amandes."]},
+{id:'e2',t:'e',n:"Fromage blanc et miel",min:1,pr:.4,p:'vege',c:[],x:['lait'],i:[["fromage blanc 0 %",150,'g'],["miel",0,'']],s:["Une cuillère de miel sur le fromage blanc."]},
+{id:'e3',t:'e',n:"Yaourt et avoine",min:1,pr:.35,p:'vege',c:[],x:['lait'],i:[["yaourt nature",1,''],["flocons d'avoine",20,'g']],s:["Mélange et c'est prêt."]},
+{id:'e4',t:'e',n:"Banane et beurre de cacahuète",min:1,pr:.45,p:'vege',c:[],x:['cacahuete'],i:[["banane",1,''],["beurre de cacahuète",10,'g']],s:["Trempe la banane dans une cuillère de beurre de cacahuète."]},
+{id:'e5',t:'e',n:"Deux œufs durs",min:10,pr:.5,p:'oeuf',c:[],x:[],i:[["œufs",2,'']],s:["9 min dans l'eau bouillante. Fais-en plusieurs d'avance."]},
+{id:'e6',t:'e',n:"Galettes de riz et fromage frais",min:2,pr:.5,p:'vege',c:[],x:['fromage'],i:[["galettes de riz",2,''],["fromage frais léger",30,'g']],s:["Tartine les galettes."]},
+{id:'e7',t:'e',n:"Skyr vanille",min:1,pr:.6,p:'vege',c:[],x:['lait'],i:[["skyr vanille",1,'']],s:["Direct du pot."]},
+{id:'e8',t:'e',n:"Carottes et houmous",min:3,pr:.6,p:'vege',c:[],x:['poischiches'],i:[["carotte",1,''],["houmous",40,'g']],s:["Coupe la carotte en bâtonnets et trempe."]},
+{id:'e9',t:'e',n:"Compote et amandes",min:1,pr:.5,p:'vege',c:[],x:['fruitsacoque'],i:[["compote sans sucre ajouté",1,''],["amandes",10,'g']],s:["Une compote et quelques amandes."]},
+{id:'e10',t:'e',n:"Smoothie fruits rouges",min:4,pr:.7,p:'vege',c:[],x:['lait'],i:[["fruits rouges surgelés",80,'g'],["yaourt nature",1,''],["lait",100,'ml']],s:["Mixe tout 30 secondes."]}
+];
+const byId=Object.fromEntries(R.map(r=>[r.id,r]));
+
+// ---------- SPORT ----------
+const EX={
+squat:{n:"Squats",h:"Pieds largeur d'épaules. Descends comme pour t'asseoir sur une chaise, dos droit, genoux dans l'axe des pieds, puis remonte."},
+fente:{n:"Fentes alternées",h:"Fais un grand pas en avant et descends le genou arrière près du sol. Reviens et change de jambe."},
+pont:{n:"Pont fessier",h:"Allongé sur le dos, genoux pliés. Monte les hanches en serrant les fessiers, tiens 1 seconde, redescends."},
+chaise:{n:"Chaise contre le mur",h:"Dos collé au mur, cuisses parallèles au sol, comme assis sur une chaise invisible. Tiens la position."},
+planche:{n:"Gainage planche",h:"Sur les avant-bras et la pointe des pieds, corps bien droit, ventre serré. Ne laisse pas tomber les hanches."},
+pompes:{n:"Pompes",h:"Mains un peu plus larges que les épaules, corps droit. Descends la poitrine près du sol et pousse. Débutant : sur les genoux."},
+dips:{n:"Dips sur une chaise",h:"Mains sur le bord d'une chaise stable, dos à la chaise. Plie les coudes pour descendre, puis pousse pour remonter."},
+superman:{n:"Superman",h:"Allongé sur le ventre, lève en même temps bras et jambes de quelques centimètres, tiens 2 secondes, redescends."},
+lateral:{n:"Gainage latéral",h:"Sur un avant-bras, sur le côté, corps droit. Tiens le temps indiqué de chaque côté."},
+climber:{n:"Mountain climbers",h:"En position de pompe, ramène les genoux vers la poitrine l'un après l'autre, vite."},
+jacks:{n:"Jumping jacks",h:"Saute en écartant bras et jambes, puis reviens. Version douce : écarte une jambe après l'autre sans sauter."},
+squatsaut:{n:"Squats sautés",h:"Fais un squat puis saute en l'air. Atterris en douceur, genoux souples. Débutant : squat normal rapide."},
+burpees:{n:"Burpees",h:"Accroupis, mains au sol, pieds en arrière, reviens et saute. Débutant : sans le saut et en reculant les pieds un par un."},
+genoux:{n:"Montées de genoux",h:"Cours sur place en montant les genoux à hauteur des hanches."},
+crunch:{n:"Crunchs",h:"Allongé, genoux pliés. Décolle les épaules du sol en contractant les abdos, sans tirer sur la nuque."},
+presse:{n:"Presse à cuisses",h:"Pieds largeur d'épaules sur la plateforme. Descends jusqu'à 90° aux genoux et pousse sans verrouiller les jambes."},
+goblet:{n:"Squat goblet",h:"Tiens un haltère contre la poitrine. Descends en squat, dos droit, puis remonte."},
+sdt:{n:"Soulevé de terre roumain",h:"Haltères en main, jambes presque tendues. Penche le buste en poussant les fesses en arrière, dos bien droit, puis remonte."},
+legcurl:{n:"Leg curl machine",h:"Ramène les talons vers les fesses en contrôlant la descente."},
+mollets:{n:"Mollets debout",h:"Monte sur la pointe des pieds, tiens 1 seconde, redescends lentement."},
+dc:{n:"Développé couché haltères",h:"Allongé sur le banc, pousse les haltères au-dessus de la poitrine, redescends lentement au niveau des pectoraux."},
+tirvert:{n:"Tirage vertical",h:"Tire la barre vers le haut de la poitrine en serrant les omoplates, remonte doucement."},
+rowing:{n:"Rowing haltère",h:"Un genou et une main sur le banc, dos droit. Tire l'haltère vers la hanche, redescends."},
+devepaule:{n:"Développé épaules haltères",h:"Assis, haltères à hauteur des oreilles. Pousse vers le haut sans cambrer le dos."},
+curl:{n:"Curl biceps",h:"Coudes collés au corps, monte les haltères sans balancer le buste."},
+triceps:{n:"Extension triceps poulie",h:"Coudes fixes le long du corps, pousse la corde vers le bas jusqu'à tendre les bras."},
+fentemarche:{n:"Fentes marchées haltères",h:"Un haltère dans chaque main, avance en faisant des fentes, buste droit."},
+tirhorz:{n:"Tirage horizontal",h:"Assis, tire la poignée vers le ventre en serrant les omoplates, reviens doucement."},
+tapis:{n:"Tapis incliné",h:"Marche rapide sur le tapis avec une pente de 8 à 12 %. Tu dois pouvoir parler, mais avec un peu de mal."}
+};
+const SES={
+maison:{tours:[3,4,5],ft:["30 s de repos entre les exercices, 1 min 30 entre les tours","30 s de repos entre les exercices, 1 min entre les tours","20 s de repos entre les exercices, 1 min entre les tours"],dur:['≈ 25 min','≈ 35 min','≈ 45 min'],
+  list:[
+  {t:"Bas du corps et gainage",ex:[['squat',['12','15','20']],['fente',['8 / jambe','10 / jambe','12 / jambe']],['pont',['12','15','20']],['chaise',['20 s','30 s','45 s']],['planche',['20 s','30 s','45 s']]]},
+  {t:"Haut du corps",ex:[['pompes',['8 (genoux)','10','15']],['dips',['8','10','15']],['superman',['10','12','15']],['lateral',['15 s / côté','25 s / côté','35 s / côté']],['climber',['20 s','30 s','40 s']]]},
+  {t:"Cardio full body",ex:[['jacks',['30 s','40 s','45 s']],['squatsaut',['8','12','15']],['burpees',['6','8','12']],['genoux',['20 s','30 s','40 s']],['crunch',['12','15','20']]]}
+  ]},
+salle:{tours:[3,3,4],ft:["1 min 30 de repos entre les séries. Prends une charge où les 2 dernières reps sont dures.","1 min 30 de repos entre les séries. Prends une charge où les 2 dernières reps sont dures.","1 min 30 à 2 min de repos. Augmente un peu la charge quand tu finis toutes les reps."],dur:['≈ 45 min','≈ 55 min','≈ 1 h 05'],
+  list:[
+  {t:"Jambes",ex:[['presse',['12','12','10']],['goblet',['10','10','8']],['sdt',['10','10','8']],['legcurl',['12','12','10']],['mollets',['15','15','15']],['tapis',['10 min','15 min','15 min']]]},
+  {t:"Haut du corps",ex:[['dc',['10','10','8']],['tirvert',['12','12','10']],['rowing',['10 / bras','10 / bras','8 / bras']],['devepaule',['10','10','8']],['curl',['12','12','10']],['triceps',['12','12','10']]]},
+  {t:"Full body et cardio",ex:[['fentemarche',['10 / jambe','10 / jambe','12 / jambe']],['pompes',['max','max','max']],['tirhorz',['12','12','10']],['planche',['30 s','40 s','50 s']],['tapis',['15 min','20 min','30 min']]]}
+  ]}
+};
+const SDAYS={2:[0,3],3:[0,2,4],4:[0,1,3,5]};
+function sportPlan(pf){
+  const lieu=pf.lieu||'maison';if(lieu==='aucun')return null;
+  const lvl=+(pf.lvl||0),freq=+(pf.freq||3),S=SES[lieu];
+  const days=SDAYS[freq].map((d,i)=>({d,s:S.list[i%3],k:String.fromCharCode(65+i%3)}));
+  return {lieu,lvl,S,days};
+}
+const ENV=[['classique','Classique'],['italien','Italien'],['asiatique','Asiatique'],['mexicain','Mexicain'],['oriental','Oriental'],['epice','Épicé'],['comfort','Plats réconfortants'],['sucre','Sucré le matin'],['sale','Salé le matin']];
+const LIKES=[['poulet','Poulet'],['boeuf','Bœuf'],['poisson','Poisson'],['oeuf','Œufs'],['vege','Légumineuses / végé']];
+const NOPE=[['thon','Thon'],['lentilles','Lentilles'],['poischiches','Pois chiches'],['haricots','Haricots rouges'],['brocoli','Brocoli'],['courgette','Courgette'],['champignons','Champignons'],['fromage','Fromage'],['lait','Produits laitiers'],['coco','Lait de coco'],['cacahuete','Cacahuète'],['fruitsacoque','Fruits à coque'],['epice','Trop épicé']];
+const DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const SLOTS=[['m','Matin'],['d','Midi'],['e','Goûter'],['s','Soir']];
+const $=id=>document.getElementById(id);
+const eur=n=>n.toFixed(2).replace('.',',')+' €';
+const chips=(el,arr,cls)=>{$(el).innerHTML=arr.map(([v,l])=>`<label class="chip ${cls||''}"><input type="checkbox" value="${v}"><span>${l}</span></label>`).join('')};
+chips('envies',ENV);chips('likes',LIKES);chips('nope',NOPE,'no');
+const vals=el=>[...$(el).querySelectorAll('input:checked')].map(i=>i.value);
+
+let prefs=null,plan=null,cur=0;
+
+function pool(t,pf){
+  const ok=r=>r.t===t&&!r.x.some(x=>pf.nope.includes(x))&&!(pf.diet!=='tout'&&['poulet','boeuf'].includes(r.p))&&!(pf.diet==='vege'&&r.p==='poisson');
+  let p=R.filter(r=>ok(r)&&r.min<=pf.time);
+  if(p.length<3)p=R.filter(ok);
+  if(!p.length)p=R.filter(r=>r.t===t);
+  return p;
+}
+function score(r,pf){
+  let s=1+Math.random()*1.5;
+  if(pf.likes.includes(r.p))s+=2;
+  if(r.c.some(c=>pf.envies.includes(c)))s+=2;
+  if(pf.cheap&&r.t==='p')s+=r.pr<=1.3?2.5:r.pr<=1.6?1:0;
+  return s;
+}
+function picker(t,pf){
+  const base=pool(t,pf);let bag=[];
+  return avoid=>{
+    if(!bag.length)bag=base.map(r=>({r,s:score(r,pf)})).sort((a,b)=>b.s-a.s).map(o=>o.r);
+    let k=bag.findIndex(r=>!avoid.includes(r.id));if(k<0)k=0;
+    return bag.splice(k,1)[0].id;
+  };
+}
+function generate(pf){
+  const W=[];
+  for(let w=0;w<pf.weeks;w++){
+    const pm=picker('m',pf),pp=picker('p',pf),pe=picker('e',pf);const wk=[];let prev=null;
+    for(let d=0;d<7;d++){
+      const m=pm([wk[d-1]?.m].filter(Boolean)),e=pe([wk[d-1]?.e].filter(Boolean));
+      let midi=(pf.batch&&prev)?prev:pp([prev].filter(Boolean));
+      const soir=pp([midi,prev].filter(Boolean));
+      wk.push({m,d:midi,e,s:soir});prev=soir;
+    }
+    if(pf.batch)wk[0].d=pp([wk[0].s]);
+    W.push(wk);
+  }
+  return W;
+}
+const dayCost=d=>SLOTS.reduce((s,[k])=>s+byId[d[k]].pr,0);
+const weekCost=wk=>wk.reduce((s,d)=>s+dayCost(d),0);
+
+function fmt(q,u,name){
+  if(u==='g')return q>=1000?(Math.round(q/100)/10+' kg').replace('.',','):Math.ceil(q/10)*10+' g';
+  if(u==='ml')return q>=1000?(Math.round(q/100)/10+' L').replace('.',','):Math.ceil(q/10)*10+' ml';
+  const n=Math.ceil(q);return u?`${n} ${u}`:`× ${n}`;
+}
+function shopping(wk){
+  const m=new Map(),pl=new Set();
+  wk.forEach(d=>SLOTS.forEach(([k])=>byId[d[k]].i.forEach(([n,q,u])=>{
+    if(!q){pl.add(n);return}
+    const key=n+'|'+u;m.set(key,(m.get(key)||0)+q);
+  })));
+  const items=[...m].map(([k,q])=>{const [n,u]=k.split('|');return [n,fmt(q,u,n)]}).sort((a,b)=>a[0].localeCompare(b[0],'fr'));
+  return {items,pl:[...pl].sort((a,b)=>a.localeCompare(b,'fr'))};
+}
+
+function render(){
+  if(!plan){return}
+  const wk=plan[cur];const sp=sportPlan(prefs);
+  const tabs=plan.length>1?`<div class="tabs" role="tablist">${plan.map((_,i)=>`<button class="tab" role="tab" aria-selected="${i===cur}" data-w="${i}">Semaine ${i+1}</button>`).join('')}</div>`:'';
+  $('res').innerHTML=`<div class="ohead"><h2>Semaine ${cur+1}</h2>${tabs}</div>
+  <div class="sum"><span>Coût de la semaine : <b>${eur(weekCost(wk))}</b></span><span>Par jour : <b>${eur(weekCost(wk)/7)}</b></span><span>Touche ↻ pour changer un repas</span></div>
+  <div class="days">${wk.map((d,di)=>{const sd=sp&&sp.days.find(x=>x.d===di);return `<div class="day"><h3>${DAYS[di]}<span>${eur(dayCost(d))}</span></h3>${sp?`<div class="sp ${sd?'on':''}"><span>${sd?'Sport : '+sd.s.t:'Repos ou marche 30 min'}</span>${sd?`<span>${sp.S.dur[sp.lvl]}</span>`:''}</div>`:''}${SLOTS.map(([k,l])=>{const r=byId[d[k]];const rest=k==='d'&&prefs.batch&&di>0&&d.d===wk[di-1].s;return `<div class="ml"><button class="open" type="button" data-r="${r.id}"><span class="k">${l}</span><span class="n">${r.n}${rest?' <small>· restes</small>':''}</span></button><button class="swap" type="button" aria-label="Changer ce repas" data-d="${di}" data-k="${k}">↻</button></div>`}).join('')}</div>`}).join('')}</div>${sportHtml(sp)}`;
+  const sh=shopping(wk);
+  $('shopwrap').innerHTML=`<div class="shop"><div class="rc" id="rc"><div class="hd">LISTE DE COURSES · SEMAINE ${cur+1}</div>${sh.items.map(([n,q])=>`<div class="r"><span>${n}</span><b>${q}</b></div>`).join('')}<hr><div class="pl">Placard : ${sh.pl.join(', ')}</div><hr><div class="r"><span>Estimation</span><b>${eur(weekCost(wk))}</b></div></div>
+  <div class="tips"><h3>Ton plan pour la semaine</h3><p>Fais les courses une fois avec cette liste. Le dimanche, cuis le riz, les pâtes et les protéines d'avance : tu gagnes un temps fou.</p><p>Les prix sont des estimations par portion dans un supermarché classique. Ils changent selon le magasin.</p><button class="btn2" type="button" id="copy">Copier la liste</button><button class="btn2" type="button" id="torecs">Voir les recettes</button><button class="btn2" type="button" id="regen">Refaire cette semaine</button><div class="note" id="cmsg" role="status"></div></div></div>${recipesHtml(wk)}`;
+}
+function sportHtml(sp){
+  if(!sp)return '';
+  const lv=['débutant','intermédiaire','confirmé'][sp.lvl],where=sp.lieu==='maison'?'à la maison, sans matériel':'en salle';
+  const rest=DAYS.filter((_,i)=>!sp.days.some(x=>x.d===i));
+  const unit=sp.lieu==='maison'?'tours':'séries';
+  return `<div class="sport" id="sport"><h2>Ton sport de la semaine</h2><p>${sp.days.length} séances ${where}, niveau ${lv}. Touche un exercice pour voir comment le faire. Commence toujours par l'échauffement, et arrête si tu as une douleur.</p>
+  <div class="sess">${sp.days.map(x=>`<div class="ses"><div class="sh"><b>${DAYS[x.d]} · Séance ${x.k}</b><span>${x.s.t} · ${sp.S.dur[sp.lvl]} · ${sp.S.tours[sp.lvl]} ${unit}</span></div>
+  <div class="wu">Échauffement 5 min : jumping jacks doux, rotations des bras et des hanches, 10 squats lents.</div>
+  ${x.s.ex.map(([id,r])=>`<div class="ex"><button type="button" data-ex="${id}">${EX[id].n}</button><span class="rp">${r[sp.lvl]}</span></div>`).join('')}
+  <div class="ft">${sp.S.ft[sp.lvl]}</div></div>`).join('')}</div>
+  <p class="rest">Les autres jours (${rest.join(', ').toLowerCase()}) : repos ou 30 min de marche. Quand tout devient facile, passe au niveau du dessus.</p></div>`;
+}
+function ingLine([n,q,u]){return `<li>${q?(u==='g'||u==='ml'?q+' '+u:(q<1?'½':q)+(u?' '+u:''))+' – ':''}${n}${q?'':' (un peu)'}</li>`}
+function recipesHtml(wk){
+  const used=new Map();
+  wk.forEach((d,di)=>SLOTS.forEach(([k,l])=>{const id=d[k];if(!used.has(id))used.set(id,[]);const lab=DAYS[di]+' '+l.toLowerCase();if(!used.get(id).includes(lab))used.get(id).push(lab)}));
+  const grp=[['m','Petits-déjeuners'],['p','Plats'],['e','En-cas']];
+  return `<div class="recs" id="recs"><h2>Les recettes de la semaine ${cur+1}</h2><p>Toutes les recettes de ta semaine, une seule fois chacune. Sur ordi, fais Ctrl+P pour imprimer tes menus et tes recettes.</p>
+  ${grp.map(([t,l])=>{const rs=[...used.keys()].map(id=>byId[id]).filter(r=>r.t===t);return rs.length?`<div class="rgrp"><h3>${l}</h3><div class="rlist">${rs.map(r=>`<div class="rec"><h4>${r.n}</h4><div class="mt">Temps : <b>${r.min} min</b> · Prix : <b>${eur(r.pr)}</b> · 1 portion</div><div class="used">${used.get(r.id).join(', ')}</div><h5>Ingrédients</h5><ul>${r.i.map(ingLine).join('')}</ul><h5>Préparation</h5><ol>${r.s.map(s=>`<li>${s}</li>`).join('')}</ol></div>`).join('')}</div></div>`:''}).join('')}</div>`;
+}
+
+function save(){try{localStorage.setItem('seche-plan',JSON.stringify({prefs,plan,cur}))}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem('seche-plan')||'null');if(o&&o.plan&&o.plan.every(w=>w.every(d=>SLOTS.every(([k])=>byId[d[k]])))){prefs=o.prefs;plan=o.plan;cur=Math.min(o.cur||0,plan.length-1);restore();render()}}catch(e){}}
+function restore(){
+  $('diet').value=prefs.diet;$('time').value=prefs.time;$('weeks').value=prefs.weeks;$('cheap').checked=prefs.cheap;$('batch').checked=prefs.batch;$('lieu').value=prefs.lieu||'maison';$('lvl').value=prefs.lvl||0;$('freq').value=prefs.freq||3;
+  [['envies','envies'],['likes','likes'],['nope','nope']].forEach(([el,k])=>$(el).querySelectorAll('input').forEach(i=>i.checked=prefs[k].includes(i.value)));
+}
+function readPrefs(){return{diet:$('diet').value,time:+$('time').value,weeks:+$('weeks').value,cheap:$('cheap').checked,batch:$('batch').checked,lieu:$('lieu').value,lvl:+$('lvl').value,freq:+$('freq').value,envies:vals('envies'),likes:vals('likes'),nope:vals('nope')}}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();prefs=readPrefs();plan=generate(prefs);cur=0;render();save();
+  if(matchMedia('(max-width:900px)').matches)$('res').scrollIntoView({behavior:'smooth'});});
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.w!==undefined){cur=+t.dataset.w;render();save();}
+  else if(t.classList.contains('swap')){
+    const di=+t.dataset.d,k=t.dataset.k,wk=plan[cur],typ=k==='m'?'m':k==='e'?'e':'p';
+    const cand=pool(typ,prefs).filter(r=>r.id!==wk[di][k]);if(!cand.length)return;
+    const pick=cand.map(r=>({r,s:score(r,prefs)})).sort((a,b)=>b.s-a.s)[Math.floor(Math.random()*Math.min(4,cand.length))].r.id;
+    const old=wk[di][k];wk[di][k]=pick;
+    if(prefs.batch&&k==='s'&&di<6&&wk[di+1].d===old)wk[di+1].d=pick;
+    render();save();
+  }
+  else if(t.classList.contains('open'))showR(byId[t.dataset.r]);
+  else if(t.dataset.ex){const x=EX[t.dataset.ex];$('dgc').innerHTML=`<button class="x" type="button" aria-label="Fermer">×</button><div style="color:var(--soft);font-size:14px">Exercice</div><h2>${x.n}</h2><p>${x.h}</p><p style="color:var(--soft);font-size:14px">Va doucement au début et garde une bonne position : c'est plus important que la vitesse.</p>`;try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
+  else if(t.id==='torecs'){$('recs').scrollIntoView({behavior:'smooth'});}
+  else if(t.id==='regen'){const one=generate({...prefs,weeks:1})[0];plan[cur]=one;render();save();}
+  else if(t.id==='copy'){
+    const sh=shopping(plan[cur]);const txt=`Courses semaine ${cur+1}\n`+sh.items.map(([n,q])=>`- ${n} : ${q}`).join('\n')+`\nPlacard : ${sh.pl.join(', ')}`;
+    const ok=()=>$('cmsg').textContent='Liste copiée, colle-la dans tes notes.';
+    try{navigator.clipboard.writeText(txt).then(ok,()=>{selectRc()})}catch(err){selectRc()}
+  }
+  else if(t.classList.contains('x'))$('dlg').close();
+});
+function selectRc(){const r=document.createRange();r.selectNodeContents($('rc'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('cmsg').textContent='Copie bloquée ici : la liste est sélectionnée, fais Copier.';}
+function showR(r){
+  const typ={m:'Petit-déjeuner',p:'Plat',e:'En-cas'}[r.t];
+  $('dgc').innerHTML=`<button class="x" type="button" aria-label="Fermer">×</button><div class="k" style="color:var(--soft);font-size:14px">${typ}</div><h2>${r.n}</h2>
+  <div class="meta"><span>Temps : <b>${r.min} min</b></span><span>Prix : <b>${eur(r.pr)}</b></span><span>1 portion</span></div>
+  <h3>Ingrédients</h3><ul>${r.i.map(ingLine).join('')}</ul>
+  <h3>Préparation</h3><ol>${r.s.map(s=>`<li>${s}</li>`).join('')}</ol>`;
+  try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}
+}
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+load();
+}
+</script>
+</body>
+</html>
